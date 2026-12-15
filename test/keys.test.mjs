@@ -30,4 +30,5 @@ const img = encode(decode(CodeplugImage.blank()));
 keys.writeSlots(img.bytes, s);
 const again = encode(decode(img));
 ok(keys.readSlots(again.bytes).every((x, i) => x === s[i]), "slots survive decode/encode of the image");
+ok(!keys.allowed(keys.FN.MONITOR, false, true) && keys.allowed(keys.FN.SCAN, false, true) && keys.isHome(keys.BOARDS.dm32, 2) && !keys.isHome(keys.BOARDS.dm32, 1), "DM-32UV P1/P2 are home keys: no Monitor there");
 console.log(`\n${n} checks passed`);

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.2
+
+- Every radio RadioFoundry supports or is testing. Button Definitions takes each radio's reassignable keys from
+  RadioFoundry's own board files (scripts/sync-keys.mjs writes app/ui/boards.js; sync-engine.mjs runs it), so a new
+  radio or key comes in with the next engine sync. Radios with no reassignable keys (DM-36) say so.
+- Radio > Use demo radio asks which radio to simulate, with that radio's codeplug area and connection.
+- An erased key area no longer reads as another firmware's settings.
+
+## 0.5.1
+
+- Button Definitions for the Baofeng DM-32UV: SK1, SK2 and the P1/P2 arrow keys (home keys, so Monitor, Tone burst and
+  Emergency aren't offered on them, as RadioFoundry rules).
+
 ## 0.5.0
 
 - Removed Firmware & builds (the GitHub release check and downloads): the CPS programs radios, and flashing firmware

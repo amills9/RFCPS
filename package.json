@@ -1,7 +1,7 @@
 {
   "name": "rfcps",
   "productName": "RadioFoundry CPS",
-  "version": "0.5.0",
+  "version": "0.5.2",
   "description": "Offline, OpenGD77-style CPS for RadioFoundry radios, on RadioFoundry's own codeplug engine",
   "main": "main.js",
   "type": "commonjs",

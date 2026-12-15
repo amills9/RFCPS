@@ -5,6 +5,7 @@
 import { cpSync, mkdirSync, rmSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
+import { writeBoards } from "./sync-keys.mjs";
 
 const rf = process.argv[2];
 if (!rf || !existsSync(join(rf, "site/static/js/codeplug/model.js"))) {
@@ -24,4 +25,5 @@ cpSync(join(rf, "LICENSE"), join(out, "LICENSE-RadioFoundry.txt"));
 let commit = "unknown";
 try { commit = execFileSync("git", ["-C", rf, "rev-parse", "--short", "HEAD"]).toString().trim(); } catch { /* not a git checkout */ }
 writeFileSync(join(out, "VERSION.txt"), `RadioFoundry engine from commit ${commit}, copied ${new Date().toISOString()}\n`);
-console.log(`engine synced from ${commit}. radios.json: build the RadioFoundry site (python3 site/build.py) and copy build/site/data/radios.json to app/engine/data/`);
+writeBoards(rf, commit);
+console.log(`engine and key lists synced from ${commit}. radios.json: build the RadioFoundry site (python3 site/build.py) and copy build/site/data/radios.json to app/engine/data/`);

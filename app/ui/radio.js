@@ -10,18 +10,26 @@ import { areaForWrite } from "../engine/codeplug/kv.js";
 import { t } from "./dom.js";
 
 let radios = [];
-let fake = null;
 
 export async function loadRadios() {
 	try { radios = (await (await fetch("engine/data/radios.json")).json()).radios || []; } catch { radios = []; }
 }
 
+export const radioList = () => radios;
+
 // A connection: {transport, radio, probe, cable, image (the radio's codeplug as last read), demo}
+// demo: the id of the radio to simulate (radios.json), or true for the DM-1701. One simulated radio per model, so a
+// write is still there on the next read
+const fakes = new Map();
 export async function connect(demo) {
 	let stream, cable = false;
 	if (demo) {
-		fake ??= new FakeCpsRadio({ board: "DM-1701", image: CodeplugImage.blank().bytes, features: "FM,DMR,DMR_TRUNK,P25,P25_TRUNK,NXDN" });
-		stream = fake.stream();
+		const r = radios.find((x) => x.id === (demo === true ? "dm1701" : demo)) || radios.find((x) => x.id === "dm1701");
+		const cp = r?.codeplug || { base: 0, end: 0xE00000, names: ["DM-1701"] };
+		cable = r?.flash?.link === "serial-cable";
+		if (!fakes.has(cp.names[0])) fakes.set(cp.names[0], new FakeCpsRadio({ board: cp.names[0], base: cp.base, end: cp.end,
+			size: Math.max(0x1000000, cp.end), cable, image: CodeplugImage.blank().bytes, features: "FM,DMR,DMR_TRUNK,P25,P25_TRUNK,NXDN" }));
+		stream = fakes.get(cp.names[0]).stream();
 	} else {
 		if (!navigator.serial) throw new Error("This build has no serial port access.");
 		const port = await navigator.serial.requestPort();

@@ -14,19 +14,23 @@ npm start              # the CPS
 npm start -- --demo    # with the demo radio turned on
 ```
 
-**Try it with no radio:** Radio → *Use demo radio*, then Read from radio. That's RadioFoundry's simulated DM-1701, so
-reading, writing and reading back all run exactly as they would on the real thing.
+**Try it with no radio:** Radio → *Use demo radio*, pick a radio, then Read from radio. That's RadioFoundry's simulated
+radio, so reading, writing and reading back all run exactly as they would on the real thing.
+
+**Radios:** every radio RadioFoundry supports or is testing (its `radios.json`): the CPS uses RadioFoundry's own
+engine and radio list, and Button Definitions reads each radio's keys from RadioFoundry's board files. Radios without
+USB of their own (DM-32UV, DM-1801 Pro, RT10, DB25-D and others) connect with their programming cable: pick its COM port.
 
 **With the radio:** turn it on, plug in USB, Read from radio. The port chooser lists serial ports; a RadioFoundry radio
 on its own USB port (1FC9:0094) is picked for you. No internet needed.
 
-## What works in 0.5.0
+## What works in 0.5.2
 
 | Part | State |
 |---|---|
 | Channels | Grid with in-place edits; the channel page in the stock CPS layout (Digital/Analog Data, Digital Data, Analog Data, plus a box for a RadioFoundry mode) with \|< << >> >\| Add Delete; Add opens the new channel straight away. Channel modes: Analog, DMR, P25, P25 trunked, NXDN, DMR Tier III, DMR AES (those the connected radio runs) |
 | Zones, RX group lists | Grids, then the stock CPS's two-list editor: Available / Add >> / << Delete / Members, move up and down, \|< << >> >\| Add Delete |
-| Button Definitions | Short and long press for each reassignable key (DM-1701: SK1, SK2, SK3, P1, P2), written to the codeplug's quick-key slots, which RadioFoundry reads after every write |
+| Button Definitions | Short and long press for each reassignable key (every RadioFoundry radio's own keys, read from its board files), written to the codeplug's quick-key slots, which RadioFoundry reads after every write |
 | Contacts, DTMF contacts | Grids with in-place edits |
 | General Settings | Radio name, DMR ID, boot text, hang times |
 | APRS | Shown |
@@ -53,13 +57,14 @@ The CPS programs radios; flashing firmware is left to a separate tool.
 
 ## Keeping the engine current
 
-`node scripts/sync-engine.mjs <path to a radiofoundry checkout>`, then `npm test`. `app/engine/VERSION.txt` says which
+`node scripts/sync-engine.mjs <path to a radiofoundry checkout>`, then `npm test`. It also rebuilds `app/ui/boards.js`
+(each radio's reassignable keys) from the checkout's `boards/`. `app/engine/VERSION.txt` says which
 RadioFoundry commit the engine is from.
 
 ## Tests
 
 `npm test` runs the engine against the simulated DM-1701 under Node, then opens the app in a virtual display
-(Linux, xvfb) and drives it: demo read, edits, the channel page, zones, buttons, a P25 trunked system and channel,
+(Linux, xvfb) and drives it: demo read on a DM-1701, a DM-32UV and a DM-36, edits, the channel page, zones, buttons, a P25 trunked system and channel,
 writes, read back, the backups, CSV and YAML.
 
 ## Licence

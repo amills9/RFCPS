@@ -12,7 +12,7 @@ module.exports = async function drive(win, app, dir) {
 	try {
 		await wait(1500);
 		check(await js("!!window.__cps"), "page started");
-		await js("window.__cps.command('demo', true)");
+		await js("window.__cps.command('demo', 'dm1701')");
 		await js("window.__cps.command('read')");
 		await wait(1500);
 		check(await js("document.getElementById('st-radio').textContent.includes('DM-1701')"), "demo DM-1701 identified");
@@ -160,6 +160,36 @@ module.exports = async function drive(win, app, dir) {
 		await js("window.__cps.show('general')");
 		await wait(200);
 		await shot("4-general");
+		// Another radio: a demo DM-32UV (codeplug at 0x700000 on a programming cable) reads, takes a write with its own
+		// keys and reads them back; a DM-36 has no keys to reassign
+		await js("window.__cps.command('demo', 'dm32')");
+		await js("window.__cps.S.dirty = false; window.__cps.command('read')");
+		await wait(2500);
+		check(await js("document.getElementById('st-radio').textContent.includes('DM-32UV')"), "demo DM-32UV identified");
+		await js("window.__cps.show('buttons')");
+		await wait(200);
+		const keys32 = await js("[...document.querySelectorAll('#view tbody th')].map((t) => t.textContent).join()");
+		check(keys32 === "SK1,SK2,P1,P2", `DM-32UV keys from RadioFoundry's board: ${keys32}`);
+		check(await js("![...document.querySelectorAll('#view tbody tr')[2].querySelectorAll('option')].some((o) => o.textContent === 'Monitor')"), "no Monitor on the P1 arrow key");
+		await shot("11-dm32-buttons");
+		await js(`(() => { const s = document.querySelectorAll('#view tbody tr')[0].querySelector('select'); s.value = '7'; s.dispatchEvent(new Event('change')); })()`);
+		await js("window.__cps.S.model.channels.length || window.__cps.command('add')");
+		const w32 = js("window.__cps.command('write')");
+		await wait(800);
+		await js("document.querySelector('#modal .btn.primary')?.click()");
+		await w32; await wait(1500);
+		await js("window.__cps.S.keySlots.fill(0)");
+		await js("window.__cps.S.dirty = false; window.__cps.command('read')");
+		await wait(2500);
+		check(await js("(window.__cps.S.keySlots[1] & 0xFF) === 7"), "DM-32UV SK1 = Scan written and read back");
+		await js("window.__cps.command('demo', 'dm36')");
+		await js("window.__cps.S.dirty = false; window.__cps.command('read')");
+		await wait(2500);
+		await js("window.__cps.show('buttons')");
+		await wait(200);
+		await shot("12-dm36-buttons");
+		const n36 = await js("document.getElementById('st-radio').textContent + ' | ' + document.getElementById('st-msg').textContent + ' | ' + (document.querySelector('#view .keys .note')?.textContent || '')");
+		check(n36.includes("no keys you can reassign"), `DM-36: no keys to reassign, said so (${n36})`);
 	} catch (e) {
 		check(false, `driver error: ${e.message}`);
 	}

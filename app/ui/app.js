@@ -9,7 +9,7 @@ import { channelEditor } from "./channel.js";
 import { systemEditor } from "./systems.js";
 import { newSystem } from "../engine/codeplug/channelmodes.js";
 import { offeredTypes } from "../engine/codeplug/modes.js";
-import { connect, readRadio, writeRadio, loadRadios, radioError } from "./radio.js";
+import { connect, readRadio, writeRadio, loadRadios, radioError, radioList } from "./radio.js";
 import { decode, encode, empty, remove, validate, newChannel, newContact, numberAll } from "../engine/codeplug/model.js";
 import { LIMITS } from "../engine/codeplug/records.js";
 import { typeName } from "../engine/codeplug/modes.js";
@@ -214,17 +214,18 @@ function addSystem() {
 
 // ── Button Definitions ──
 function buttonsView() {
-	const board = S.conn?.radio?.id && keys.BOARDS[S.conn.radio.id] ? S.conn.radio.id : S.keyBoard;
-	const B = keys.BOARDS[board];
-	const radioSel = h("select", { disabled: !!(S.conn && keys.BOARDS[S.conn.radio.id]) },
-		Object.keys(keys.BOARDS).map((id) => h("option", { value: id }, radioName(id))));
+	const board = S.conn?.radio?.id || S.keyBoard;
+	const B = keys.BOARDS[board] || { keys: [] };
+	const ids = radiosShown().map((r) => r.id);
+	if (!ids.includes(board)) ids.push(board);
+	const radioSel = h("select", { disabled: !!S.conn }, ids.map((id) => h("option", { value: id }, radioName(id))));
 	radioSel.value = board;
 	radioSel.addEventListener("change", () => { S.keyBoard = radioSel.value; show("buttons"); });
-	const foreign = S.keySlots[0] !== keys.MARKER && S.keySlots[0] !== keys.MARKER_V1 && S.keySlots.some((x) => x);
+	const foreign = B.keys.length && S.keySlots[0] !== keys.MARKER && S.keySlots[0] !== keys.MARKER_V1 && S.keySlots.some((x) => x && x !== 0xFFFF);	// erased (0xFFFF) is nobody's
 	const pick = (role, hold) => {
 		const dflt = B.defaults?.[role]?.[hold ? 1 : 0];
 		const sel = h("select", { "aria-label": `${B.keys[role]} ${hold ? "long press" : "press"}` },
-			keys.FUNCTIONS.filter(([fn]) => keys.allowed(fn, hold)).map(([fn, label]) =>
+			keys.FUNCTIONS.filter(([fn]) => keys.allowed(fn, hold, keys.isHome(B, role))).map(([fn, label]) =>
 				h("option", { value: String(fn) }, fn === keys.FN.DEFAULT && dflt ? `Default (${dflt})` : label)));
 		sel.value = String(keys.get(S.keySlots, role, hold));
 		sel.addEventListener("change", () => { keys.set(S.keySlots, role, hold, Number(sel.value)); changed(); show("buttons"); });
@@ -233,17 +234,30 @@ function buttonsView() {
 	const rows = B.keys.slice(0, keys.ROLES).map((k, role) => h("tr", {}, h("th", { scope: "row" }, k), h("td", {}, pick(role, false)), h("td", {}, pick(role, true))));
 	return h("div", { class: "keys" },
 		head("Button Definitions", h("div", { class: "tools" }, h("label", {}, "Radio ", radioSel),
-			h("button", { type: "button", class: "btn", onclick: () => { keys.resetAll(S.keySlots); changed(); show("buttons"); } }, "All to Default"))),
+			B.keys.length ? h("button", { type: "button", class: "btn", onclick: () => { keys.resetAll(S.keySlots); changed(); show("buttons"); } }, "All to Default") : null)),
 		foreign ? h("p", { class: "note" }, "These key slots hold another firmware's settings, so the radio uses its own key jobs. Changing any key here starts RadioFoundry's own set.") : null,
+		!B.keys.length ? h("p", { class: "note" }, `RadioFoundry has no keys you can reassign on the ${radioName(board)}, so there is nothing to set here.`) :
 		h("div", { class: "gridbox", style: "flex:none" }, h("table", { class: "grid" },
 			h("thead", {}, h("tr", {}, h("th", { scope: "col", style: "width:20%" }, "Key"), h("th", { scope: "col", style: "width:40%" }, "Short press"), h("th", { scope: "col", style: "width:40%" }, "Long press"))),
 			h("tbody", {}, rows))),
+		B.home ? h("p", { class: "hint" }, `${B.keys.slice(-B.home).join(" and ")} are the arrow keys: what you set here works on the home screen, and they stay arrows in the menus. Monitor, Tone burst and Emergency can't go on them.`) : null,
 		h("p", { class: "hint" }, "The radio takes these after every write, and Settings > Keys on the radio changes the same settings, so a Read brings back what was set there. Monitor and Tone burst work only on a short press (they act while you hold the key); Emergency only on a long press. Long press time is set on the radio (Settings > Keys)."));
 }
 
-function radioName(id) {
-	return ({ dm1701: "Baofeng DM-1701", md380: "TYT MD-380", mduv380: "TYT MD-UV380", rt10: "Retevis RT10", dm1801pro: "Baofeng DM-1801 Pro",
-		md9600: "TYT MD-9600", db25d: "Radioddity DB25-D PRO", d578uv: "AnyTone AT-D578UV" })[id] || id;
+// Radios RadioFoundry supports or is testing, in its own order (radios.json)
+const radiosShown = () => radioList().filter((r) => r.status === "supported" || r.status === "testing");
+const radioName = (id) => { const r = radioList().find((x) => x.id === id); return r ? `${r.name}${r.status === "testing" ? " (testing)" : ""}` : id; };
+
+// Radio > Use demo radio: arg false turns it off; true asks which radio; a radio id picks that one
+async function demoCmd(arg) {
+	if (S.conn) { await S.conn.transport.close().catch(() => {}); S.conn = null; }
+	const on = (id) => { S.demo = id; status(); say(`Demo radio on: Read and Write use a simulated ${radioName(id)}.`); };
+	if (!arg) { S.demo = false; status(); say("Demo radio off."); return; }
+	if (typeof arg === "string") return on(arg);
+	const sel = h("select", {}, radiosShown().map((r) => h("option", { value: r.id }, radioName(r.id))));
+	sel.value = typeof S.demo === "string" ? S.demo : S.keyBoard || "dm1701";
+	modal("Demo radio", h("div", {}, h("p", {}, "Which radio should the demo pretend to be? It starts with an empty codeplug and keeps what you write to it until the CPS closes."),
+		h("label", {}, "Radio ", sel)), [{ label: "Use", primary: true, onClick: (close) => { close(); on(sel.value); } }]);
 }
 
 // ── Zone / RX group list members, two lists ──
@@ -292,9 +306,9 @@ async function command(cmd, arg) {
 		case "write": return writeCmd();
 		case "check": return checkCmd();
 		case "backups": return backupsCmd();
-		case "demo": S.demo = !!arg; if (S.conn) { await S.conn.transport.close().catch(() => {}); S.conn = null; } status(); say(S.demo ? "Demo radio on: Read and Write use a simulated DM-1701." : "Demo radio off."); break;
+		case "demo": return demoCmd(arg);
 		case "pickPort": return pickPort(arg);
-		case "about": return modal("About RadioFoundry CPS", h("div", {}, h("p", {}, "Version 0.5.0 — GPL-3.0-or-later."),
+		case "about": return modal("About RadioFoundry CPS", h("div", {}, h("p", {}, "Version 0.5.2 — GPL-3.0-or-later."),
 			h("p", {}, "The codeplug engine is RadioFoundry's own (MIT licence, The RadioFoundry Authors), unchanged in app/engine/."),
 			h("p", { class: "hint" }, "Not affiliated with RadioFoundry.")), [{ label: "OK", primary: true }]);
 		case "add": case "delete": case "up": case "down": return rowCmd(cmd);
@@ -490,7 +504,7 @@ async function readCmd() {
 	try {
 		const img = await readRadio(c, (n, total) => p.set(n, total));
 		load(decode(img), `${c.radio.id}-codeplug`, null, img);
-		if (keys.BOARDS[c.radio.id]) S.keyBoard = c.radio.id;
+		S.keyBoard = c.radio.id;
 		S.fromRadio = img.clone();
 		say(`Read the codeplug from ${c.radio.name}.`, "ok");
 	} finally { p.close(); }

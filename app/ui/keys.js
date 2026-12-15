@@ -6,6 +6,7 @@
 // another firmware's and every key keeps the radio's own job. The radio reads them again after every codeplug write,
 // and Settings > Keys on the radio edits the same slots.
 import { EE } from "../engine/codeplug/image.js";
+import { KEY_BOARDS } from "./boards.js";
 
 export const SLOTS_ADDR = EE + 0x7524;
 export const SLOTS = 10;
@@ -29,24 +30,28 @@ export const FUNCTIONS = [
 	[FN.DUAL_WATCH, "Dual watch"], [FN.AB, "A/B"], [FN.EMERGENCY, "Emergency"],
 ];
 
-// The keys each radio lets you reassign, in role order (boards/<id>/board.c side_key_names), with what Default does
-// there (docs/user/23-radios.md, key roles)
-export const BOARDS = {
-	dm1701: { keys: ["SK1", "SK2", "SK3", "P1", "P2"], defaults: [["Monitor", "nothing"], ["A/B", "Dual watch on/off"], ["Power level", "Emergency"], ["Prev zone", "Prev zone"], ["Next zone", "Next zone"]] },
-	md380: { keys: ["SK1", "SK2"], defaults: [["Monitor", "nothing"], ["A/B", "Dual watch on/off"]] },
-	mduv380: { keys: ["SK1", "SK2"], defaults: [["Monitor", "nothing"], ["A/B", "Dual watch on/off"]] },
-	rt10: { keys: ["SK1", "SK2"] },
-	dm1801pro: { keys: ["SK1", "SK2", "SOS", "A/B", "VFO/MR"] },
-	md9600: { keys: ["P3", "P4", "Orange"] },
-	db25d: { keys: ["P3", "TONE", "Mic P4", "Mic P5", "Mic P6", "Mic P7"] },
-	d578uv: { keys: ["P3", "P4", "P5", "P6", "PUSH"] },
+// What Default does on each key, where it is written down (docs/user/23-radios.md, key roles): [press, long press]
+const DEFAULTS = {
+	dm1701: [["Monitor", "nothing"], ["A/B", "Dual watch on/off"], ["Power level", "Emergency"], ["Prev zone", "Prev zone"], ["Next zone", "Next zone"]],
+	md380: [["Monitor", "nothing"], ["A/B", "Dual watch on/off"]],
+	mduv380: [["Monitor", "nothing"], ["A/B", "Dual watch on/off"]],
 };
 
-// keyassign_allowed: Monitor and Tone burst need the key held, so press only; Emergency is hold only
-export function allowed(fn, hold) {
+// The keys each radio lets you reassign, in role order, read from RadioFoundry's boards (boards.js, generated).
+// Radios with none are left out
+export const BOARDS = Object.fromEntries(Object.entries(KEY_BOARDS).filter(([, b]) => b.keys.length)
+	.map(([id, b]) => [id, { keys: b.keys.slice(0, ROLES), home: b.home, defaults: DEFAULTS[id] }]));
+
+// keyassign_allowed: Monitor and Tone burst need the key held, so press only; Emergency is hold only.
+// keyassign_home_allowed: none of the three on a home key (docs/spec/ui.md 3.1, Home keys)
+export function allowed(fn, hold, home = false) {
 	if (fn < 0 || fn >= FN_COUNT || fn === FN.HEAR_ALL || fn === FN.MONITOR_LATCH) return false;
+	if (home && (fn === FN.MONITOR || fn === FN.TONE_BURST || fn === FN.EMERGENCY)) return false;
 	return hold ? fn !== FN.MONITOR && fn !== FN.TONE_BURST : fn !== FN.EMERGENCY;
 }
+
+// The role is one of the board's home keys (the last `home` of its keys)
+export const isHome = (board, role) => !!board.home && role >= board.keys.length - board.home;
 
 export function readSlots(bytes) {
 	const s = new Array(SLOTS).fill(0);
