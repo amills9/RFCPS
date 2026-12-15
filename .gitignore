@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Build output (electron-builder: npm run dist:win / dist:linux)
+dist/
+out/
+release/
+*.exe
+*.AppImage
+*.dmg
+*.blockmap
+
+# Logs and debug output
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# Environment and local settings
+.env
+.env.*
+!.env.example
+
+# Your own codeplugs and exports: keep radio data out of the repo
+codeplugs/
+*.bin
+*-csv.zip
+*.yaml
+!.github/**/*.yaml
+
+# Test run output (npm test screenshots go to /tmp by default)
+cps-shots/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
