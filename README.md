@@ -1,4 +1,4 @@
-# RadioFoundry CPS (scaffold, v0.4.1)
+# RadioFoundry CPS
 
 An offline CPS for radios running RadioFoundry. The look is like the stock: a tree on the
 left, editable grids, a channel dialog, Read from radio / Write to radio. Underneath it is **RadioFoundry's own codeplug
