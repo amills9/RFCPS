@@ -121,6 +121,20 @@ module.exports = async function drive(win, app, dir) {
 		const slots = await js("JSON.stringify(window.__cps.S.keySlots)");
 		check(/^\[19202,7,0,2816/.test(slots), `buttons read back from the radio: ${slots}`);
 		check(await js("window.__cps.S.model.zones[0].channels.length === window.__cps.S.model.channels.length - 1"), "zone members read back");
+		// Backups: one per write, holding what the radio had before it (the first: the demo radio's blank codeplug)
+		const bk = await js(`window.shell.backups().then(async (list) => {
+			const { openFile } = await import('./engine/editor/files.js');
+			const { decode } = await import('./engine/codeplug/model.js');
+			const oldest = list[list.length - 1], newest = list[0];
+			const chans = async (b) => { const f = await window.shell.readBackup(b.name); const r = await openFile(f.name, f.bytes); return decode(r.image).channels.length; };
+			return { n: list.length, names: list.map((b) => b.name), oldest: await chans(oldest), newest: await chans(newest) };
+		})`);
+		check(bk.n === 3 && bk.names.every((x) => /^dm1701-demo-before-write-\d{8}-\d{6}\.bin$/.test(x)), `a backup per write: ${bk.n} (${bk.names[0]})`);
+		check(bk.oldest === 0 && bk.newest === 5, `backups hold the radio's codeplug before each write (first ${bk.oldest} channels, last ${bk.newest})`);
+		await js("window.__cps.command('backups')");
+		await wait(400);
+		await shot("10-backups");
+		await js("document.querySelector('#modal .btn.primary').click()");
 		// CSV and YAML: export what's open, import into a new codeplug, undo
 		const io = await js(`Promise.all([import('./engine/codeplug/csv.js'), import('./engine/codeplug/qdmr.js')]).then(async ([csv, q]) => {
 			const { S, command, importFile } = window.__cps;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The page's narrow bridge to the shell: menu commands in, file dialogs, the port choice and release checks out.
+// The page's narrow bridge to the shell: menu commands in, file dialogs, the port choice and codeplug backups out.
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("shell", {
@@ -8,7 +8,8 @@ contextBridge.exposeInMainWorld("shell", {
 	saveFile: (name, bytes, path) => ipcRenderer.invoke("save-file", { name, bytes, path }),
 	confirm: (opts) => ipcRenderer.invoke("confirm", opts),
 	pickPort: (portId) => ipcRenderer.send("port-picked", portId),
-	releases: () => ipcRenderer.invoke("releases"),
-	download: (tag, name, url) => ipcRenderer.invoke("download", { tag, name, url }),
-	cached: () => ipcRenderer.invoke("cached"),
+	backup: (name, bytes) => ipcRenderer.invoke("backup", { name, bytes }),
+	backups: () => ipcRenderer.invoke("backups"),
+	readBackup: (name) => ipcRenderer.invoke("read-backup", name),
+	openBackups: () => ipcRenderer.send("open-backups"),
 });

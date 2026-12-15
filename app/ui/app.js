@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // RadioFoundry CPS: the main window. The codeplug is RadioFoundry's editing model (engine/codeplug/model.js); this file
-// is the OpenGD77-style shell around it: tree, grids, dialogs, files, radio and firmware commands.
+// is the OpenGD77-style shell around it: tree, grids, dialogs, files, radio commands and backups.
 import { h, t, modal, say, loadStrings } from "./dom.js";
 import { Grid } from "./grid.js";
 import { columns, generalForm, dualListEditor } from "./views.js";
@@ -291,10 +291,10 @@ async function command(cmd, arg) {
 		case "read": return readCmd();
 		case "write": return writeCmd();
 		case "check": return checkCmd();
-		case "updates": return updatesCmd();
+		case "backups": return backupsCmd();
 		case "demo": S.demo = !!arg; if (S.conn) { await S.conn.transport.close().catch(() => {}); S.conn = null; } status(); say(S.demo ? "Demo radio on: Read and Write use a simulated DM-1701." : "Demo radio off."); break;
 		case "pickPort": return pickPort(arg);
-		case "about": return modal("About RadioFoundry CPS", h("div", {}, h("p", {}, "Version 0.4.1 — scaffold. GPL-3.0-or-later."),
+		case "about": return modal("About RadioFoundry CPS", h("div", {}, h("p", {}, "Version 0.5.0 — GPL-3.0-or-later."),
 			h("p", {}, "The codeplug engine is RadioFoundry's own (MIT licence, The RadioFoundry Authors), unchanged in app/engine/."),
 			h("p", { class: "hint" }, "Not affiliated with RadioFoundry.")), [{ label: "OK", primary: true }]);
 		case "add": case "delete": case "up": case "down": return rowCmd(cmd);
@@ -504,6 +504,7 @@ async function writeCmd() {
 	const go = await new Promise((resolve) => {
 		modal(`Write to ${c.radio.name}`, h("div", {},
 			h("p", {}, `Write this codeplug to the ${c.radio.name}${c.demo ? " (demo radio)" : ""}? Only the parts that differ are sent, then checked.`),
+			h("p", { class: "hint" }, "What the radio holds now is saved first (File > Backups), so this write can be undone."),
 			h("label", { class: "ck" }, keep, "Keep this radio's own name, DMR ID and boot text")),
 		[{ label: "Write", primary: true, onClick: (close) => { close(); resolve(true); } }, { label: "Cancel", onClick: (close) => { close(); resolve(false); } }]);
 	});
@@ -512,11 +513,15 @@ async function writeCmd() {
 	const ask = async (title, message) => (shellApi ? (await shellApi.confirm({ title, message, buttons: ["Prepare", "Cancel"] })) === 0 : confirm(message));
 	const p = progressDialog(`Writing ${c.radio.name}…`);
 	try {
-		const r = await writeRadio(c, image(), { fromThisRadio: S.fromRadio, keep: keep.checked, ask, progress: (n, total) => p.set(n, total) });
+		const r = await writeRadio(c, image(), { fromThisRadio: S.fromRadio, keep: keep.checked, ask, progress: (n, total) => p.set(n, total),
+			backup: async (img) => {
+				try { return await backupImage(c, img); } catch (e) { throw new Error(`Couldn't save the backup (${e.message}), so nothing was written.`); }
+			} });
 		if (!r) return say("Write cancelled.");
 		S.model.base = r.want;
 		S.fromRadio = r.want.clone();
-		say(r.bytes ? `Wrote ${r.bytes.toLocaleString()} bytes to ${c.radio.name} and checked them.` : `${c.radio.name} already has this codeplug: nothing to write.`, "ok");
+		const kept = r.saved ? ` The radio's previous codeplug is saved as ${r.saved.split(/[\\/]/).pop()} (File > Backups).` : "";
+		say((r.bytes ? `Wrote ${r.bytes.toLocaleString()} bytes to ${c.radio.name} and checked them.` : `${c.radio.name} already has this codeplug: nothing to write.`) + kept, "ok");
 	} finally { p.close(); }
 }
 
@@ -542,23 +547,38 @@ function pickPort(ports) {
 			{ label: "Cancel", onClick: (close) => { shellApi.pickPort(""); close(); } }]);
 }
 
-async function updatesCmd() {
+// ── Backups: what each radio held before every write ──
+function stamp(d = new Date()) {
+	const p = (n) => String(n).padStart(2, "0");
+	return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+async function backupImage(c, img) {
+	if (!shellApi) return null;
+	const name = `${c.radio.id}${c.demo ? "-demo" : ""}-before-write-${stamp()}.bin`;
+	return shellApi.backup(name, saveBytes(img));
+}
+
+async function backupsCmd() {
 	if (!shellApi) return;
-	const body = h("div", {}, h("p", {}, "Checking GitHub for RadioFoundry releases…"));
-	modal("Firmware & builds", body, [{ label: "Close" }]);
-	const cached = await shellApi.cached().catch(() => []);
-	const have = h("div", {}, h("h3", { style: "margin:12px 0 4px;font-size:13px" }, "Kept on this computer (works offline)"),
-		cached.length ? h("ul", {}, cached.map((c) => h("li", {}, `${c.tag}: ${c.files.join(", ")}`))) : h("p", { class: "hint" }, "Nothing downloaded yet."));
-	try {
-		const rel = await shellApi.releases();
-		const rows = rel.map((r) => h("li", {}, h("strong", {}, r.tag), ` — ${r.name || ""} ${r.prerelease ? "(pre-release)" : ""} · ${(r.published || "").slice(0, 10)}`,
-			h("ul", {}, r.assets.map((a) => h("li", {}, `${a.name} (${Math.round(a.size / 1024)} KB) `,
-				h("button", { type: "button", class: "btn", onclick: async (e) => { e.target.disabled = true; e.target.textContent = "Downloading…";
-					try { await shellApi.download(r.tag, a.name, a.url); e.target.textContent = "Kept"; } catch (err) { e.target.textContent = `Failed: ${err.message}`; } } }, "Keep a copy"))))));
-		body.replaceChildren(h("p", {}, rel.length ? `Newest: ${rel[0].tag}` : "No releases found."), h("ul", {}, rows), have);
-	} catch (e) {
-		body.replaceChildren(h("p", {}, `Couldn't reach GitHub (${e.message}). Offline is fine: the builds kept below still flash.`), have);
-	}
+	const list = await shellApi.backups();
+	const when = (t) => new Date(t).toLocaleString();
+	const body = list.length ? h("div", { class: "gridbox", style: "max-height:55vh" }, h("table", { class: "grid" },
+		h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Saved"), h("th", { scope: "col" }, "File"), h("th", { scope: "col" }, ""))),
+		h("tbody", {}, list.slice(0, 200).map((b) => h("tr", {}, h("td", {}, when(b.time)), h("td", {}, b.name),
+			h("td", {}, h("button", { type: "button", class: "btn", onclick: async () => {
+				if (!await discardOk()) return;
+				const f = await shellApi.readBackup(b.name);
+				const r = await openFile(f.name, f.bytes);
+				if (r.kind !== "image") return say(`${f.name}: not a codeplug image.`, "bad");
+				document.getElementById("modal").hidden = true;
+				load(decode(r.image), f.name.replace(/\.bin$/, ""), null, r.image);
+				S.dirty = true;	// a restore is written on purpose, never by accident
+				refresh();
+				say(`Opened backup ${f.name}. Write to radio puts it back on the radio.`, "ok");
+			} }, "Open"))))))) : h("p", {}, "No backups yet. One is saved automatically every time you write to a radio.");
+	modal("Codeplug backups", h("div", {}, h("p", { class: "hint" }, "Before every write the CPS saves what the radio held, so any write can be undone: open the backup and write it back."), body),
+		[{ label: "Open folder", onClick: () => shellApi.openBackups() }, { label: "Close", primary: true }]);
 }
 
 // ── Start ──

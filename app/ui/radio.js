@@ -57,21 +57,24 @@ async function ensureStorage(c, ask) {
 }
 
 // model's image → the radio. fromThisRadio: the model was read from this radio (its settings area is an edit of it).
-// keep: keep the radio's own name, DMR ID and boot text
-export async function writeRadio(c, file, { fromThisRadio, keep, ask, progress }) {
+// keep: keep the radio's own name, DMR ID and boot text. backup(image): saves what the radio holds, before anything is
+// written; when it fails the write doesn't happen
+export async function writeRadio(c, file, { fromThisRadio, keep, ask, progress, backup }) {
 	if (!await ensureStorage(c, ask)) return null;
-	if (!c.image) c.image = await c.transport.read({ iddb: false, progress });
+	// what the radio holds now, read fresh: the backup must be the radio's codeplug, not an older read of it
+	c.image = await c.transport.read({ iddb: false, progress });
+	const saved = backup ? await backup(c.image) : null;
 	areaForWrite(file.bytes, c.image.bytes, fromThisRadio ? fromThisRadio.bytes : null);
 	const kept = keepIdentity(file, c.image);
 	const differs = IDENTITY.some(([a, b]) => kept.bytes.subarray(a, b).some((x, i) => x !== file.bytes[a + i]));
 	const want = keep && differs ? kept : file;
 	const plan = await c.transport.plan(want, c.image, { iddb: false });
-	if (!plan.plan.length) return { bytes: 0, want };
+	if (!plan.plan.length) return { bytes: 0, want, saved };
 	const r = await c.transport.write(want, c.image, { iddb: false, progress });
 	await c.transport.verify(want, r.plan, { progress });
 	await c.transport.finish();
 	c.image = want.clone();
-	return { bytes: r.bytes, want };
+	return { bytes: r.bytes, want, saved };
 }
 
 export function radioError(e) {

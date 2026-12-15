@@ -20,7 +20,7 @@ reading, writing and reading back all run exactly as they would on the real thin
 **With the radio:** turn it on, plug in USB, Read from radio. The port chooser lists serial ports; a RadioFoundry radio
 on its own USB port (1FC9:0094) is picked for you. No internet needed.
 
-## What works in 0.4.1
+## What works in 0.5.0
 
 | Part | State |
 |---|---|
@@ -32,17 +32,24 @@ on its own USB port (1FC9:0094) is picked for you. No internet needed.
 | APRS | Shown |
 | Trunked Systems (P25, NXDN, DMR Tier III, DMR AES) | Add, edit, delete: every field the system type declares (P25: WACN, system ID, control channel NAC, skip encrypted, hold, roaming) and its tables (P25: sites, control channels, channel plan; Tier III: channels). Public-safety systems (WACN BEE00) stay listen-only, as RadioFoundry decides. Encryption keys are kept as they are (set them in the web editor for now) |
 | Read / Write to radio | Real serial and demo radio; same sequence as RadioFoundry's web editor (claim storage, plan, write only what differs, verify, finish); "keep this radio's name, DMR ID and boot text" |
+| Backups | Before every write, the codeplug the radio holds is read and saved first (no backup, no write). File > Backups lists them, newest first; Open loads one, and Write to radio puts it back. Kept in the app's data folder, `backups/` (File > Open backups folder) |
 | Open / Save | `.bin` codeplug files, byte for byte what RadioFoundry's web editor saves and opens, so files go both ways; stock DM-1701 (TYT-family) and DM-32 codeplugs are converted on open |
 | Import / Export | File > Import: a CSV table, a .zip of CSV tables or a qdmr YAML file, into the open codeplug (Edit > Undo last import). File > Export: the table on screen as CSV, every table as a .zip of CSVs, or qdmr YAML. Same column names and formats as the web editor |
 | Check codeplug | RadioFoundry's own checks and wording |
-| Firmware & builds | Lists GitHub releases and keeps copies in the app's data folder for offline use |
 | Themes | Placeholder (needs firmware support first) |
 
-## Next steps
+## Roadmap to 1.0
 
-1. Encryption keys (Tier III, AES) and Tier III site lists.
-2. The settings area (tones, signalling), the DMR ID database builder.
-3. Flashing a kept firmware build from inside the app.
+The CPS programs radios; flashing firmware is left to a separate tool.
+
+| Version | What goes in |
+|---|---|
+| 0.5 | Firmware & builds taken out; a backup before every write |
+| 0.6 | VFO A/B and the rest of the settings area (tones, signalling, ARS/gateway IDs) |
+| 0.7 | APRS editing, DMR ID database, encryption keys |
+| 0.8 | Bulk editing: copy/paste/duplicate, change several channels at once, sorting, clickable problems; repeater, talkgroup and CHIRP imports |
+| 0.9 | GitHub Actions tests, Windows build, the CPS's own update check, printable channel list, user guide |
+| 1.0 | 0.9, tested on real radios |
 
 ## Keeping the engine current
 
@@ -52,7 +59,8 @@ RadioFoundry commit the engine is from.
 ## Tests
 
 `npm test` runs the engine against the simulated DM-1701 under Node, then opens the app in a virtual display
-(Linux, xvfb) and drives it: demo read, edits, the channel dialog, write, read back, a P25 system.
+(Linux, xvfb) and drives it: demo read, edits, the channel page, zones, buttons, a P25 trunked system and channel,
+writes, read back, the backups, CSV and YAML.
 
 ## Licence
 

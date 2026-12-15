@@ -12,7 +12,7 @@ button, input, select { font: inherit; }
 #toolbar .sep { width: 1px; height: 24px; background: #d0d0d0; margin: 0 6px; }
 .ic { width: 16px; height: 16px; display: inline-block; border-radius: 2px; }
 .ic-open { background: #e8b23a; } .ic-save { background: var(--accent); } .ic-read { background: #1a7f37; }
-.ic-write { background: var(--bad); } .ic-check { background: #6b6b6b; border-radius: 50%; } .ic-update { background: #6b6b6b; }
+.ic-write { background: var(--bad); } .ic-check { background: #6b6b6b; border-radius: 50%; } .ic-backup { background: #6b6b6b; }
 
 #body { flex: 1; display: flex; min-height: 0; }
 #tree { width: 250px; flex: none; overflow: auto; background: #fff; border-right: 1px solid var(--line); padding: 6px 4px; }

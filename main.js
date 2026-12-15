@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // RadioFoundry CPS: the desktop shell. Serves app/ on app://cps/ (ES modules need an origin), gives the page the USB
-// serial port (Web Serial) with our own port picker, native menus, file dialogs and the GitHub release check.
+// serial port (Web Serial) with our own port picker, native menus, file dialogs and the codeplug backups folder.
 const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, net, session, shell } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const { pathToFileURL } = require("node:url");
 
 const APP_DIR = path.join(__dirname, "app");
-const RELEASES = "https://api.github.com/repos/radiofoundry/radiofoundry/releases";
 const DEMO = process.argv.includes("--demo");
+
+// The UI test (CPS_TEST=dir) keeps its settings and backups in a fresh folder of its own
+if (process.env.CPS_TEST) {
+	const d = path.join(process.env.CPS_TEST, "userData");
+	fs.rmSync(d, { recursive: true, force: true });
+	app.setPath("userData", d);
+}
 
 protocol.registerSchemesAsPrivileged([
 	{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -29,6 +35,9 @@ function buildMenu() {
 			item("&Open…", "open", "CmdOrCtrl+O"),
 			item("&Save", "save", "CmdOrCtrl+S"),
 			item("Save &As…", "saveAs", "CmdOrCtrl+Shift+S"),
+			{ type: "separator" },
+			item("&Backups…", "backups", "CmdOrCtrl+B"),
+			{ label: "Open backups &folder", click: () => shell.openPath(backupDir()) },
 			{ type: "separator" },
 			item("&Import CSV or YAML…", "import", "CmdOrCtrl+I"),
 			{ label: "&Export", submenu: [
@@ -54,10 +63,6 @@ function buildMenu() {
 			{ label: "Use &demo radio (no hardware)", type: "checkbox", checked: DEMO, click: (m) => send("demo", m.checked) },
 		] },
 		{ label: "&Codeplug", submenu: [item("&Check codeplug", "check", "F7")] },
-		{ label: "F&irmware", submenu: [
-			item("Check for &updates…", "updates"),
-			{ label: "Open &downloaded builds folder", click: () => shell.openPath(firmwareDir()) },
-		] },
 		{ label: "&Help", submenu: [
 			{ label: "RadioFoundry &documentation", click: () => shell.openExternal("https://github.com/radiofoundry/radiofoundry/tree/main/docs/user") },
 			item("&About", "about"),
@@ -68,8 +73,9 @@ function buildMenu() {
 	Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-function firmwareDir() {
-	const d = path.join(app.getPath("userData"), "firmware");
+// Every write to a radio saves what the radio held first: <userData>/backups/<radio>-<date time>.bin
+function backupDir() {
+	const d = path.join(app.getPath("userData"), "backups");
 	fs.mkdirSync(d, { recursive: true });
 	return d;
 }
@@ -154,29 +160,26 @@ ipcMain.handle("confirm", async (_e, { title, message, detail, buttons }) => {
 	return r.response;
 });
 
-// GitHub releases: the newest few, with their files. Cached builds are kept under userData/firmware/<tag>/
-ipcMain.handle("releases", async () => {
-	const r = await net.fetch(`${RELEASES}?per_page=5`, { headers: { Accept: "application/vnd.github+json", "User-Agent": "rfcps" } });
-	if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
-	const list = await r.json();
-	return list.map((x) => ({ tag: x.tag_name, name: x.name, published: x.published_at, prerelease: x.prerelease,
-		assets: (x.assets || []).map((a) => ({ name: a.name, size: a.size, url: a.browser_download_url })) }));
-});
-
-ipcMain.handle("download", async (_e, { tag, name, url }) => {
-	if (!/^https:\/\/github\.com\//.test(url)) throw new Error("not a GitHub download");
-	const dir = path.join(firmwareDir(), tag.replace(/[^\w.-]/g, "_"));
-	fs.mkdirSync(dir, { recursive: true });
-	const r = await net.fetch(url);
-	if (!r.ok) throw new Error(`download failed: ${r.status}`);
-	const file = path.join(dir, path.basename(name));
-	fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+ipcMain.handle("backup", async (_e, { name, bytes }) => {
+	const safe = String(name).replace(/[^\w.-]/g, "_");
+	let file = path.join(backupDir(), safe);
+	for (let n = 2; fs.existsSync(file); n++) file = path.join(backupDir(), safe.replace(/\.bin$/, `-${n}.bin`));
+	fs.writeFileSync(file, Buffer.from(bytes));
 	return file;
 });
 
-ipcMain.handle("cached", async () => {
-	const d = firmwareDir();
-	return fs.readdirSync(d, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => ({
-		tag: x.name, files: fs.readdirSync(path.join(d, x.name)),
-	}));
+// The newest backups first: [{name, size, time}]
+ipcMain.handle("backups", async () => {
+	const d = backupDir();
+	return fs.readdirSync(d).filter((n) => n.endsWith(".bin")).map((n) => {
+		const st = fs.statSync(path.join(d, n));
+		return { name: n, size: st.size, time: st.mtimeMs };
+	}).sort((a, b) => b.time - a.time);
 });
+
+ipcMain.handle("read-backup", async (_e, name) => {
+	const file = path.join(backupDir(), path.basename(String(name)));
+	return { name: path.basename(file), path: file, bytes: new Uint8Array(fs.readFileSync(file)) };
+});
+
+ipcMain.on("open-backups", () => shell.openPath(backupDir()));
