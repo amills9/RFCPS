@@ -1,6 +1,6 @@
 # RadioFoundry CPS (scaffold, v0.4.1)
 
-An offline, OpenGD77-style CPS for radios running RadioFoundry. The look is the stock / OpenGD77 one: a tree on the
+An offline CPS for radios running RadioFoundry. The look is like the stock: a tree on the
 left, editable grids, a channel dialog, Read from radio / Write to radio. Underneath it is **RadioFoundry's own codeplug
 code**, copied unchanged into `app/engine/`, so codeplugs stay compatible with RadioFoundry's web editor.
 
@@ -20,9 +20,7 @@ reading, writing and reading back all run exactly as they would on the real thin
 **With the radio:** turn it on, plug in USB, Read from radio. The port chooser lists serial ports; a RadioFoundry radio
 on its own USB port (1FC9:0094) is picked for you. No internet needed.
 
-To make a single .exe to carry around: `npm run dist:win` (downloads electron-builder the first time).
-
-## What works in 0.1
+## What works in 0.4.1
 
 | Part | State |
 |---|---|
