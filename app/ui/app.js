@@ -3,7 +3,8 @@
 // is the OpenGD77-style shell around it: tree, grids, dialogs, files, radio commands and backups.
 import { h, t, modal, say, loadStrings } from "./dom.js";
 import { Grid } from "./grid.js";
-import { columns, generalForm, dualListEditor } from "./views.js";
+import { columns, dualListEditor } from "./views.js";
+import { generalForm, signalingView } from "./settings.js";
 import * as keys from "./keys.js";
 import { channelEditor } from "./channel.js";
 import { systemEditor } from "./systems.js";
@@ -47,7 +48,10 @@ function tree() {
 	const systems = (m.systems || []).map((s, i) => node(`system:${i}`, `${s.name} · ${typeName(s.type)}`, null));
 	document.getElementById("tree").replaceChildren(h("ul", {},
 		node("general", "General Settings"),
+		node("signaling", "Signaling Tones"),
 		node("buttons", "Button Definitions"),
+		node("vfo:0", "VFO A"),
+		node("vfo:1", "VFO B"),
 		node("channels", "Channels", m.channels.length),
 		node("zones", "Zones", m.zones.length),
 		node("contacts", "Contacts", m.contacts.length),
@@ -66,8 +70,10 @@ function show(id) {
 	const v = document.getElementById("view");
 	S.grid = null;
 	if (TABLES[id]) return v.replaceChildren(tableView(id));
-	if (id === "general") return v.replaceChildren(head("General Settings"), generalForm(S.model, changed));
+	if (id === "general") return v.replaceChildren(head("General Settings"), generalForm(S.model, changed, features()));
+	if (id === "signaling") return v.replaceChildren(head("Signaling Tones"), signalingView(S.model, changed));
 	if (id === "buttons") return v.replaceChildren(buttonsView());
+	if (id === "vfo:0" || id === "vfo:1") return v.replaceChildren(vfoPage(Number(id.slice(4))));
 	if (id.startsWith("zone:") || id.startsWith("rxlist:")) return v.replaceChildren(memberEditor(id));
 	if (id.startsWith("system:")) {
 		const s = S.model.systems[Number(id.slice(7))];
@@ -186,6 +192,22 @@ function channelPage(index) {
 		onSystem: (s) => { changed(); show(`system:${S.model.systems.indexOf(s)}`); },
 	});
 	return h("div", {}, head(`Channel Information — ${c.number ?? "new"}: ${c.name || "unnamed"}`), ed);
+}
+
+// ── VFO A and VFO B: channel records of their own (records.js VFO) ──
+function vfoPage(i) {
+	const name = i ? "VFO B" : "VFO A";
+	const c = S.model.vfo[i];
+	const note = h("p", { class: "note" }, i ? "RadioFoundry reads only VFO A from the codeplug. VFO B is kept for other tools and isn't used by the radio." :
+		"The radio takes VFO A from the codeplug when it next restarts. Until then it keeps the VFO you were using.");
+	if (!c) return h("div", {}, head(name), note, h("p", {}, `This codeplug has no ${name}. `,
+		h("button", { type: "button", class: "btn", onclick: () => { S.model.vfo[i] = newChannel({ name, rxHz: 146500000, txHz: 146500000 }); changed(); show(`vfo:${i}`); } }, `Create ${name}`)));
+	const ed = channelEditor(S.model, c, {
+		vfo: true, features: features(),
+		onChange: (rerender) => { S.dirty = true; refreshQuiet(); if (rerender) show(`vfo:${i}`); },
+		onSystem: () => {},
+	});
+	return h("div", {}, head(name), note, ed);
 }
 
 // Refresh the tree and status without redrawing the page being edited (keeps the focus in the form)
@@ -308,7 +330,7 @@ async function command(cmd, arg) {
 		case "backups": return backupsCmd();
 		case "demo": return demoCmd(arg);
 		case "pickPort": return pickPort(arg);
-		case "about": return modal("About RadioFoundry CPS", h("div", {}, h("p", {}, "Version 0.5.2 — GPL-3.0-or-later."),
+		case "about": return modal("About RadioFoundry CPS", h("div", {}, h("p", {}, "Version 0.6.0 — GPL-3.0-or-later."),
 			h("p", {}, "The codeplug engine is RadioFoundry's own (MIT licence, The RadioFoundry Authors), unchanged in app/engine/."),
 			h("p", { class: "hint" }, "Not affiliated with RadioFoundry.")), [{ label: "OK", primary: true }]);
 		case "add": case "delete": case "up": case "down": return rowCmd(cmd);

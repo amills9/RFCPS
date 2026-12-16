@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The channel page, laid out as the stock DM-1701 CPS's Channel Information: Digital/Analog Data, Digital Data and
 // Analog Data boxes (the boxes a mode doesn't use are greyed), plus a box for a RadioFoundry mode (P25, P25 trunked,
-// NXDN, DMR Tier III, DMR AES) with its system and its own fields; |< << >> >| Add Delete at the bottom.
+// NXDN, DMR Tier III, DMR AES, YSF) with its system and its own fields; |< << >> >| Add Delete at the bottom.
 import { h, t, mhz, parseMhz } from "./dom.js";
 import { fieldRows } from "./fields.js";
 import { LIMITS, POWER_NAMES } from "../engine/codeplug/records.js";
@@ -15,9 +15,10 @@ const CTCSS = ["67.0", "69.3", "71.9", "74.4", "77.0", "79.7", "82.5", "85.4", "
 const TOT = [[0, "Radio Default"], ...[...Array(255).keys()].map((i) => (i + 1) * 15).map((s) => [s, s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} (${s} s)`])];
 const PW = { Min: "Minimum", Low: "Low", Mid: "Medium", High: "High", Max: "Maximum" };
 const POWERS = [[0, "Radio Default"], ...[...Array(10).keys()].map((i) => i + 1).map((n) => [n, POWER_NAMES[n] ? PW[POWER_NAMES[n]] : `Level ${n - 1}`])];
-const KIND_LABEL = { 1: "DMR Tier III", 2: "P25", 3: "P25 trunked", 4: "NXDN", 5: "DMR AES" };
+const KIND_LABEL = { 1: "DMR Tier III", 2: "P25", 3: "P25 trunked", 4: "NXDN", 5: "DMR AES", 103: "YSF" };
 
-// o: {index, count, features, onChange(rerender), onGo(i), onAdd(), onDelete(c), onList(), onSystem(s)}
+// o: {index, count, features, onChange(rerender), onGo(i), onAdd(), onDelete(c), onList(), onSystem(s)}; o.vfo: a VFO record
+// (FM or DMR only, since the record has no room for a RadioFoundry mode; no scan flags and no paging)
 export function channelEditor(m, c, o) {
 	const kind = c.kind ? kindRow(c.kind)?.module : null;
 	const rec = kind ? kind.recordFields || [] : null;	// the record's fields a kind uses (null: a plain FM/DMR channel)
@@ -34,7 +35,7 @@ export function channelEditor(m, c, o) {
 	const freq = (key) => text(mhz(c[key]), (v) => { const hz = parseMhz(v); if (hz == null) return false; c[key] = hz; }, { disabled: !own });
 
 	// Channel mode: FM, DMR and the RadioFoundry modes this radio runs (all of them with no radio connected)
-	const modes = [["fm", "Analog (FM)"], ["dmr", "Digital (DMR)"], ...offeredKinds(m, o.features).map((k) => [`k${k.id}`, KIND_LABEL[k.id] || k.short])];
+	const modes = [["fm", "Analog (FM)"], ["dmr", "Digital (DMR)"], ...(o.vfo ? [] : offeredKinds(m, o.features)).map((k) => [`k${k.id}`, KIND_LABEL[k.id] || k.short])];
 	const modeSel = sel(c.kind ? `k${c.kind}` : c.mode, modes, (v) => {
 		if (v.startsWith("k")) setKind(m, c, Number(v.slice(1)));
 		else setKind(m, c, 0, v);
@@ -53,8 +54,8 @@ export function channelEditor(m, c, o) {
 		f2("TX Frequency (MHz)", freq("txHz")),
 		...(c.kind ? chk(tx, tx === null ? "Transmit (never on this system)" : "Transmit allowed", (v) => { c.tagTx = v; }, { disabled: tx === null }) :
 			chk(c.rxOnly, "Rx Only", (v) => { c.rxOnly = v; })),
-		...chk(c.zoneSkip, "Skip in zone scan", (v) => { c.zoneSkip = v; }),
-		...chk(c.allSkip, "Skip in all-channel scan", (v) => { c.allSkip = v; }));
+		...(o.vfo ? [] : [...chk(c.zoneSkip, "Skip in zone scan", (v) => { c.zoneSkip = v; }),
+			...chk(c.allSkip, "Skip in all-channel scan", (v) => { c.allSkip = v; })]));
 
 	const digital = h("fieldset", { class: uses("contact") || dmr ? "" : "off" }, h("legend", {}, "Digital Data"), h("div", { class: "form" },
 		f2(c.kind === 2 || c.kind === 3 ? "Talkgroup" : "Contact Name", sel(c.contact?.number ?? 0, [[0, "None"], ...m.contacts.map((x) => [x.number ?? 0, `${x.name} (${x.id})`])],
@@ -91,7 +92,7 @@ export function channelEditor(m, c, o) {
 			h("div", { class: "form" }, sysRow, fieldRows(kind.fields(p), p, (k) => p[k], (k, v) => { p[k] = v; changed(); })));
 	}
 
-	const nav = h("div", { class: "dual-nav" }, h("span", {}, `${o.index + 1} of ${o.count}`),
+	const nav = o.vfo ? null : h("div", { class: "dual-nav" }, h("span", {}, `${o.index + 1} of ${o.count}`),
 		btn("|<", () => o.onGo(0), o.index === 0), btn("<<", () => o.onGo(o.index - 1), o.index === 0),
 		btn(">>", () => o.onGo(o.index + 1), o.index >= o.count - 1), btn(">|", () => o.onGo(o.count - 1), o.index >= o.count - 1),
 		btn("Add", o.onAdd), btn("Delete", () => o.onDelete(c)), btn("Back to list", o.onList));

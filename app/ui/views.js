@@ -19,7 +19,7 @@ export function columns(table, m) {
 	if (table === "channels") return [
 		{ label: "#", width: "48px", get: (c) => c.number ?? "new" },
 		{ label: "Name", width: "16%", get: (c) => c.name, edit: textEdit("name") },
-		{ label: "Mode", width: "11%", get: (c) => (c.kind ? ({ 1: "DMR Tier III", 2: "P25", 3: "P25 trunked", 4: "NXDN", 5: "DMR AES" }[c.kind] || kindName(c.kind)) : c.mode === "fm" ? "Analog" : "DMR") },
+		{ label: "Mode", width: "11%", get: (c) => (c.kind ? ({ 1: "DMR Tier III", 2: "P25", 3: "P25 trunked", 4: "NXDN", 5: "DMR AES", 103: "YSF" }[c.kind] || kindName(c.kind)) : c.mode === "fm" ? "Analog" : "DMR") },
 		{ label: "RX MHz", width: "10%", get: (c) => mhz(c.rxHz), edit: freqEdit("rxHz") },
 		{ label: "TX MHz", width: "10%", get: (c) => (c.rxOnly ? "—" : mhz(c.txHz)), dim: (c) => c.rxOnly, edit: freqEdit("txHz") },
 		{ label: "System / Contact", width: "15%", get: (c) => (c.kind ? name(c.system) : name(c.contact)), dim: (c) => !c.kind && !c.contact },
@@ -138,24 +138,6 @@ export function membersDialog(title, items, chosen, max, onSave) {
 		onSave([...chosen.filter((x) => picked.includes(x)), ...picked.filter((x) => !chosen.includes(x))]);
 		close();
 	} }, { label: "Cancel" }]);
-}
-
-// ── General settings ──
-export function generalForm(m, onChange) {
-	const g = m.general;
-	const row = (label, key, max, num = false) => {
-		const i = h("input", { type: "text", value: g[key] ?? "", maxlength: max ? String(max) : null });
-		i.addEventListener("change", () => { g[key] = num ? Number.parseInt(i.value, 10) || 0 : i.value.slice(0, max || 99); onChange(); });
-		return [h("label", {}, label), i];
-	};
-	return h("div", {},
-		h("fieldset", {}, h("legend", {}, "Radio"), h("div", { class: "form" },
-			row("Radio name (callsign)", "radioName", LIMITS.radioName), row("DMR ID", "dmrId", 8, true))),
-		h("fieldset", {}, h("legend", {}, "Boot text"), h("div", { class: "form" },
-			row("Line 1", "bootLine1", LIMITS.bootText), row("Line 2", "bootLine2", LIMITS.bootText))),
-		h("fieldset", {}, h("legend", {}, "DMR hang times"), h("div", { class: "form" },
-			row("Group call hang (ms)", "groupHang", 6, true), row("Private call hang (ms)", "privateHang", 6, true))),
-		h("p", { class: "hint" }, "Tones, signalling and the rest of RadioFoundry's settings area come in a later version."));
 }
 
 // ── A trunked system, read-only for now ──

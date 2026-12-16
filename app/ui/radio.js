@@ -21,6 +21,9 @@ export const radioList = () => radios;
 // demo: the id of the radio to simulate (radios.json), or true for the DM-1701. One simulated radio per model, so a
 // write is still there on the next read
 const fakes = new Map();
+// The modes the simulated radio reports: the ones RadioFoundry builds for that radio (radios.json config.full)
+const DEMO_MODES = ["DMR_TRUNK", "P25", "P25_TRUNK", "NXDN", "DMR_AES", "YSF"];
+const demoFeatures = (r) => ["FM", "DMR", ...DEMO_MODES.filter((f) => (r?.config?.full ?? DEMO_MODES).includes(f))].join(",");
 export async function connect(demo) {
 	let stream, cable = false;
 	if (demo) {
@@ -28,7 +31,7 @@ export async function connect(demo) {
 		const cp = r?.codeplug || { base: 0, end: 0xE00000, names: ["DM-1701"] };
 		cable = r?.flash?.link === "serial-cable";
 		if (!fakes.has(cp.names[0])) fakes.set(cp.names[0], new FakeCpsRadio({ board: cp.names[0], base: cp.base, end: cp.end,
-			size: Math.max(0x1000000, cp.end), cable, image: CodeplugImage.blank().bytes, features: "FM,DMR,DMR_TRUNK,P25,P25_TRUNK,NXDN" }));
+			size: Math.max(0x1000000, cp.end), cable, image: CodeplugImage.blank().bytes, features: demoFeatures(r) }));
 		stream = fakes.get(cp.names[0]).stream();
 	} else {
 		if (!navigator.serial) throw new Error("This build has no serial port access.");

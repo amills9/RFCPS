@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copies RadioFoundry's codeplug engine into app/engine/ from a RadioFoundry checkout, unchanged:
-//   node scripts/sync-engine.mjs ../radiofoundry
+//   node scripts/sync-engine.mjs ../radiofoundry [built site directory, for radios.json]
 // Then run npm test. The engine is MIT licensed (The RadioFoundry Authors); its LICENSE goes with it.
 import { cpSync, mkdirSync, rmSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -26,4 +26,15 @@ let commit = "unknown";
 try { commit = execFileSync("git", ["-C", rf, "rev-parse", "--short", "HEAD"]).toString().trim(); } catch { /* not a git checkout */ }
 writeFileSync(join(out, "VERSION.txt"), `RadioFoundry engine from commit ${commit}, copied ${new Date().toISOString()}\n`);
 writeBoards(rf, commit);
-console.log(`engine and key lists synced from ${commit}. radios.json: build the RadioFoundry site (python3 site/build.py) and copy build/site/data/radios.json to app/engine/data/`);
+// The site's English for what the engine and the CPS show (app/strings.json): every key under these prefixes
+const STRINGS = ["aes", "col", "csv", "field", "general", "modes", "nxdn", "p25", "problem", "qdmr", "radio_err", "sig",
+	"storage", "t3", "tab", "ysf"].map((p) => `editor.${p}.`);
+const en = JSON.parse(readFileSync(join(rf, "site/i18n/en.json"), "utf8"));
+const strings = Object.fromEntries(Object.entries(en).filter(([k]) => STRINGS.some((p) => k.startsWith(p))));
+writeFileSync(new URL("../app/strings.json", import.meta.url).pathname,
+	`{\n${Object.entries(strings).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(",\n")}\n}\n`);
+// radios.json is made by the site build: pip install -r site/requirements.txt, then python3 site/build.py --out <dir>
+const built = process.argv[3] && join(process.argv[3], "data/radios.json");
+if (built && existsSync(built)) cpSync(built, join(out, "data/radios.json"));
+console.log(`engine, key lists and strings synced from ${commit}.` + (built ? "" : " For radios.json, build the RadioFoundry site" +
+	" (python3 site/build.py --out <dir>) and run this again with that directory last."));

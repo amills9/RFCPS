@@ -24,15 +24,17 @@ USB of their own (DM-32UV, DM-1801 Pro, RT10, DB25-D and others) connect with th
 **With the radio:** turn it on, plug in USB, Read from radio. The port chooser lists serial ports; a RadioFoundry radio
 on its own USB port (1FC9:0094) is picked for you. No internet needed.
 
-## What works in 0.5.2
+## What works in 0.6.0
 
 | Part | State |
 |---|---|
-| Channels | Grid with in-place edits; the channel page in the stock CPS layout (Digital/Analog Data, Digital Data, Analog Data, plus a box for a RadioFoundry mode) with \|< << >> >\| Add Delete; Add opens the new channel straight away. Channel modes: Analog, DMR, P25, P25 trunked, NXDN, DMR Tier III, DMR AES (those the connected radio runs) |
+| Channels | Grid with in-place edits; the channel page in the stock CPS layout (Digital/Analog Data, Digital Data, Analog Data, plus a box for a RadioFoundry mode) with \|< << >> >\| Add Delete; Add opens the new channel straight away. Channel modes: Analog, DMR, P25, P25 trunked, NXDN, DMR Tier III, DMR AES, YSF (those the connected radio runs) |
 | Zones, RX group lists | Grids, then the stock CPS's two-list editor: Available / Add >> / << Delete / Members, move up and down, \|< << >> >\| Add Delete |
-| Button Definitions | Short and long press for each reassignable key (every RadioFoundry radio's own keys, read from its board files), written to the codeplug's quick-key slots, which RadioFoundry reads after every write |
+| Button Definitions | Short and long press for each reassignable key (every RadioFoundry radio's own keys, read from its board files), written to the codeplug's quick-key slots. Known issue: the keys don't take effect on a real radio yet (to be fixed before 1.0) |
 | Contacts, DTMF contacts | Grids with in-place edits |
-| General Settings | Radio name, DMR ID, boot text, hang times |
+| General Settings | Radio name, DMR ID, boot text, DMR hang times (in seconds), ARS server and IP gateway, the four sound settings (Not set / On / Off), and the radio-wide settings of each mode (P25 and NXDN unit IDs, YSF callsign) |
+| Signaling Tones | Start, End and Idle tones: DMR and FM outputs, ten steps of pitch and length, a picture of the chain and Play to hear it |
+| VFO A / VFO B | The channel page for each VFO (FM or DMR). RadioFoundry takes VFO A when the radio next restarts and doesn't use VFO B |
 | APRS | Shown |
 | Trunked Systems (P25, NXDN, DMR Tier III, DMR AES) | Add, edit, delete: every field the system type declares (P25: WACN, system ID, control channel NAC, skip encrypted, hold, roaming) and its tables (P25: sites, control channels, channel plan; Tier III: channels). Public-safety systems (WACN BEE00) stay listen-only, as RadioFoundry decides. Encryption keys are kept as they are (set them in the web editor for now) |
 | Read / Write to radio | Real serial and demo radio; same sequence as RadioFoundry's web editor (claim storage, plan, write only what differs, verify, finish); "keep this radio's name, DMR ID and boot text" |
@@ -57,8 +59,10 @@ The CPS programs radios; flashing firmware is left to a separate tool.
 
 ## Keeping the engine current
 
-`node scripts/sync-engine.mjs <path to a radiofoundry checkout>`, then `npm test`. It also rebuilds `app/ui/boards.js`
-(each radio's reassignable keys) from the checkout's `boards/`. `app/engine/VERSION.txt` says which
+`node scripts/sync-engine.mjs <path to a radiofoundry checkout> [built site directory]`, then `npm test`. It also rebuilds `app/ui/boards.js`
+(each radio's reassignable keys) from the checkout's `boards/` and `app/strings.json` from its `site/i18n/en.json`.
+`radios.json` comes from the RadioFoundry site build (`pip install -r site/requirements.txt`, then
+`python3 site/build.py --out <dir>`): give that directory as the second argument. `app/engine/VERSION.txt` says which
 RadioFoundry commit the engine is from.
 
 ## Tests

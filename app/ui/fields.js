@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Forms from RadioFoundry's field declarations (engine/codeplug/mode_*.js: a kind's channel fields, a system's fields
-// and its entry classes): {key, label (a wording key), type: bool | int | hex | select | freq | list | hexbytes,
+// and its entry classes): {key, label (a wording key), type: bool | int | hex | select | freq | list | hexbytes | text,
 // min, max (a number or fn(obj)), blank, any (empty = null), zero, digits, options(), help, txOnly}.
 // read(key) and write(key, value) reach the object; write returns false when the value is refused.
 import { h, t, mhz, parseMhz } from "./dom.js";
@@ -29,6 +29,11 @@ export function fieldInput(f, obj, read, write, { disabled = false } = {}) {
 	if (f.type === "list" || f.type === "hexbytes") {
 		return h("span", { class: "hint" }, f.secret || f.type === "hexbytes" ? "Kept as it is (keys are set in RadioFoundry's web editor for now)" :
 			Array.isArray(v) ? (v.join(", ") || "none") : String(v ?? ""));
+	}
+	if (f.type === "text") {
+		el = h("input", { type: "text", value: v ?? "", disabled });
+		el.addEventListener("change", () => { if (write(f.key, el.value.trim()) === false) bad(); else good(); });
+		return el;
 	}
 	const blank = typeof f.blank === "function" ? f.blank(obj) : f.blank;
 	const show = v == null || (blank != null && v === blank && f.type !== "freq") ? "" :

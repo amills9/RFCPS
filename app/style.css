@@ -98,3 +98,12 @@ fieldset.off legend { color: #6b6b6b; }
 .grid.entries input[type=text] { width: 100%; min-width: 70px; padding: 3px 5px; border: 1px solid #c9c9c9; }
 .form .tools select { min-width: 180px; }
 @media (max-width: 900px) { .cols2 { grid-template-columns: minmax(0, 1fr); } }
+
+/* Signaling tones */
+fieldset.sig .sigbody { display: grid; grid-template-columns: minmax(300px, 1.3fr) auto auto; gap: 14px; align-items: start; }
+fieldset.sig .sigside { grid-template-columns: 100px minmax(0, 1fr); max-width: none; }
+table.sigsteps { width: auto; }
+table.sigsteps input { width: 76px; padding: 3px 5px; border: 1px solid #b9b9b9; border-radius: 2px; }
+table.sigsteps tr.dim td, table.sigsteps tr.dim th { opacity: .45; }
+.fhelp.err { color: #c42b1c; }
+.fhelp.err:empty { display: none; }

@@ -160,6 +160,46 @@ module.exports = async function drive(win, app, dir) {
 		await js("window.__cps.show('general')");
 		await wait(200);
 		await shot("4-general");
+		// 0.6: General Settings, Signaling Tones and VFO A, edited on their pages, written and read back
+		const setInput = (sel, v, i = 0) => js(`(() => { const e = document.querySelectorAll(${JSON.stringify(sel)})[${i}]; e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('change')); })()`);
+		const byLabel = (label) => `((n) => n.matches('input,select') ? n : n.querySelector('input,select'))([...document.querySelectorAll('#view .form > label')].find((l) => l.textContent === ${JSON.stringify(label)}).nextElementSibling)`;
+		const setLabeled = (label, v) => js(`(() => { const e = ${byLabel(label)}; e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('change')); })()`);
+		await setLabeled("ARS server", "5057001");
+		await setLabeled("Group call (s)", "3.5");
+		await setLabeled("Call end tone", "0");
+		await setLabeled("Battery tone", "1");
+		await js("window.__cps.show('general')");
+		await wait(200);
+		check(await js(`${byLabel("ARS server")}.value === "5057001" && ${byLabel("Group call (s)")}.value === "3.5"`), "General Settings: ARS server and hang time kept");
+		await setLabeled("ARS server", "99999999");
+		check(await js(`[...document.querySelectorAll('#view .fhelp.err')].some((e) => e.textContent) && window.__cps.S.model.general.arsServer === 5057001`), "General Settings: an out-of-range ID is refused");
+		await shot("13-general-settings");
+		await js("window.__cps.show('signaling')");
+		await wait(200);
+		await js("[...document.querySelectorAll('#view fieldset.sig')][0].querySelector('button').click()");
+		await wait(100);
+		await setInput("#view fieldset.sig table.sigsteps input", "1200", 0);
+		await setInput("#view fieldset.sig table.sigsteps input", "120", 1);
+		await setInput("#view fieldset.sig .sigside select", "2", 1);
+		check(await js("JSON.stringify(window.__cps.S.model.general.sigBegin.hz.slice(0,2)) + window.__cps.S.model.general.sigBegin.ms[0] + '/' + window.__cps.S.model.general.sigBegin.fm") === "[1200,0]120/2", "Signaling Tones: start tone step and FM output set");
+		await shot("14-signaling");
+		const vfoErr = await js("(() => { try { window.__cps.show('vfo:0'); return ''; } catch (e) { return e.stack; } })()"); if (vfoErr) check(false, vfoErr);
+		await wait(200);
+		await js("[...document.querySelectorAll('#view button')].find((b) => b.textContent === 'Create VFO A')?.click()");
+		await wait(200);
+		await setLabeled("RX Frequency (MHz)", "439.1");
+		await setLabeled("TX Frequency (MHz)", "439.1");
+		check(await js("![...document.querySelectorAll('#view option')].some((o) => o.textContent === 'P25') && !document.querySelector('#view .dual-nav')"), "VFO A: FM and DMR only, no channel paging");
+		await shot("15-vfo-a");
+		const w6 = js("window.__cps.command('write')");
+		await wait(800);
+		await js("document.querySelector('#modal .btn.primary')?.click()");
+		await w6; await wait(1500);
+		await js("window.__cps.S.dirty = false; window.__cps.command('read')");
+		await wait(2000);
+		const g6 = await js("(({ arsServer, groupHang, callEndTone, batteryTone, totWarnTone, sigBegin }) => [arsServer, groupHang, callEndTone, batteryTone, totWarnTone, sigBegin && sigBegin.hz[0], sigBegin && sigBegin.fm].join())(window.__cps.S.model.general)");
+		check(g6 === "5057001,7,false,true,,1200,2", `settings read back from the radio: ${g6}`);
+		check(await js("window.__cps.S.model.vfo[0]?.rxHz") === 439100000, "VFO A read back from the radio");
 		// Another radio: a demo DM-32UV (codeplug at 0x700000 on a programming cable) reads, takes a write with its own
 		// keys and reads them back; a DM-36 has no keys to reassign
 		await js("window.__cps.command('demo', 'dm32')");

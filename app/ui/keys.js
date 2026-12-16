@@ -18,16 +18,16 @@ const V1_ROLES = 3;
 export const FN = {
 	DEFAULT: 0, NONE: 1, MONITOR: 2, TALK_TARGET: 3, POWER: 4, ZONE_UP: 5, ZONE_DOWN: 6, SCAN: 7, EMERGENCY: 8,
 	HEAR_ALL: 9, MONITOR_LATCH: 10, KEY_LOCK: 11, CALL_BACK: 12, HOME_ZONE: 13, COPY_VFO: 14, DUAL_WATCH: 15, AB: 16,
-	VFO_TOGGLE: 17, TONE_BURST: 18, TALK_LABEL: 19, SCAN_SKIP: 20, MONITOR_TOGGLE: 21, SPLIT: 22,
+	VFO_TOGGLE: 17, TONE_BURST: 18, TALK_LABEL: 19, SCAN_SKIP: 20, MONITOR_TOGGLE: 21, SPLIT: 22, YSF_ROOMS: 23,
 };
-export const FN_COUNT = 23;
+export const FN_COUNT = 24;
 export const FUNCTIONS = [
 	[FN.DEFAULT, "Default"], [FN.NONE, "Nothing"], [FN.MONITOR, "Monitor"], [FN.TALK_TARGET, "Talk target"],
 	[FN.POWER, "Power level"], [FN.ZONE_UP, "Next zone"], [FN.ZONE_DOWN, "Prev zone"], [FN.SCAN, "Scan"],
 	[FN.SCAN_SKIP, "Scan skip"], [FN.MONITOR_TOGGLE, "Monitor toggle"], [FN.SPLIT, "Talkaround/Rev"],
 	[FN.KEY_LOCK, "Key lock"], [FN.HOME_ZONE, "Home zone"], [FN.TONE_BURST, "Tone burst"], [FN.COPY_VFO, "Copy to VFO"],
 	[FN.VFO_TOGGLE, "VFO/Channel"], [FN.CALL_BACK, "Call back"], [FN.TALK_LABEL, "TG name / number"],
-	[FN.DUAL_WATCH, "Dual watch"], [FN.AB, "A/B"], [FN.EMERGENCY, "Emergency"],
+	[FN.DUAL_WATCH, "Dual watch"], [FN.AB, "A/B"], [FN.YSF_ROOMS, "Rooms"], [FN.EMERGENCY, "Emergency"],
 ];
 
 // What Default does on each key, where it is written down (docs/user/23-radios.md, key roles): [press, long press]
